@@ -8,8 +8,15 @@ name: Momentum sleeve rebalance
 on:
   workflow_dispatch: {}
   schedule:
-    # - cron: "0 5 1 * *"   # 07:00 CEST -- disabled 2026-11-30: sleeve liquidated
-    # - cron: "0 6 1 * *"   # 07:00 CET -- disabled 2026-11-30: sleeve liquidated
+    # Re-enabled 2026-12-01 for DATA COLLECTION: user wants every monthly
+    # ranking kept as a database, even while the sleeve is unfunded.
+    # Sleeve v1 liquidated 2026-11-30; v2 refunding planned 2026-12-28.
+    # While holdings are empty the report is informational only (no euro
+    # amounts). NOTE: the 2027-01-01 report lands 4 days after the planned
+    # Dec 28 buy-in -- it is data, NOT a trade signal; first real rebalance
+    # to act on is 2027-02-01.
+    - cron: "0 5 1 * *"   # 07:00 CEST
+    - cron: "0 6 1 * *"   # 07:00 CET
 
 permissions:
   contents: write
