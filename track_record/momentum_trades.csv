@@ -19,3 +19,7 @@ date,action,symbol,price,quantity,currency,notes
 2026-11-30,sell,CRM,180.16,1.013993,EUR,"16:58, total 181.68 received after 1.00 fee, app-reported -9.60% (-19.30 EUR). FULL SLEEVE LIQUIDATION for cash need -- not a rebalance, not a signal; user needed the money. Held 2026-11-13 to 2026-11-30 (17 days)."
 2026-11-30,sell,NOW,84.06,2.168726,EUR,"16:58, total 181.30 received after 1.00 fee, app-reported -9.80% (-19.70 EUR). FULL SLEEVE LIQUIDATION for cash need -- not a rebalance, not a signal; user needed the money. Held 2026-11-13 to 2026-11-30 (17 days)."
 2026-11-30,sell,SAP,191.56,0.93611,EUR,"16:58, total 178.32 received after 1.00 fee, app-reported -11.31% (-22.73 EUR). FULL SLEEVE LIQUIDATION for cash need -- not a rebalance, not a signal; user needed the money. Held 2026-11-13 to 2026-11-30 (17 days)."
+2026-12-09,buy,EPAM,148.80,1.344086,EUR,"18:26 Berlin, total 201.00 incl 1.00 fee. SLEEVE v2 FUNDING, top-5 variant (user's choice, ~200 EUR/name, report reports/momentum/2026-12-09.md). Bought in US session at tight spreads per plan. 4 of 5 names bought today; FTG.VI planned 2026-12-10 (Vienna closed after 17:30)."
+2026-12-09,buy,DOCU,79.40,2.518891,EUR,"18:27 Berlin, total 201.00 incl 1.00 fee. SLEEVE v2 FUNDING, top-5 variant."
+2026-12-09,buy,EL,102.35,1.944308,EUR,"18:27 Berlin, total 200.00 incl 1.00 fee. SLEEVE v2 FUNDING, top-5 variant."
+2026-12-09,buy,MTD,1579.00,0.126582,EUR,"18:28 Berlin, total 200.87 incl 1.00 fee. SLEEVE v2 FUNDING, top-5 variant."
