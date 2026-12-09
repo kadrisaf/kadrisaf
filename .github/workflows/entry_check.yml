@@ -13,21 +13,14 @@ name: Pre-entry check
 on:
   workflow_dispatch: {}
   schedule:
-    # GitHub cron lag proved extreme (Dec 1-7: runs landed hours off, only
-    # 1 of 5 trading days hit the 15:40-17:59 Berlin window). Many slots
-    # are scheduled so at least one lands inside; the guard below still
-    # keeps it to one check per day. Slots cover CEST and CET.
-    - cron: "45 13 * * 1-5"
-    - cron: "0 14 * * 1-5"
-    - cron: "15 14 * * 1-5"
-    - cron: "30 14 * * 1-5"
-    - cron: "45 14 * * 1-5"
-    - cron: "0 15 * * 1-5"
-    - cron: "15 15 * * 1-5"
-    - cron: "30 15 * * 1-5"
-    - cron: "45 15 * * 1-5"
-    - cron: "15 16 * * 1-5"
-    - cron: "45 16 * * 1-5"
+    # GitHub cron lag proved to be HOURS (Dec 8-9: runs scheduled for the
+    # afternoon fired at 1-2 AM UTC, ~11h late), so afternoon-only slots
+    # cannot work. Fire every 30 minutes around the clock instead; the
+    # guard below runs the check only inside 15:40-17:59 Berlin and only
+    # once per day -- every other firing is a cheap no-op. With a firing
+    # chance twice an hour, any constant lag still lands some run inside
+    # the 2h19m window.
+    - cron: "10,40 * * * 1-5"
 
 permissions:
   contents: write
