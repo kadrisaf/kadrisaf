@@ -171,6 +171,103 @@ def build_check_report(results: List[CheckResult], now_utc: datetime) -> str:
     return "\n".join(lines)
 
 
+def backfill_check(report_path: Path, check_date, out_dir: Path) -> bool:
+    """Reconstruct the 15:45 Berlin check for a past day from 5-minute
+    bars (yfinance keeps ~60 days of them). Written for days where no
+    workflow run landed inside the live window -- GitHub's cron lag made
+    that the COMMON case (Dec 2026: ~1 in 3 days got its live check).
+    The snapshot is the last 5m bar at/before 15:45 Berlin; partial
+    volume is the day's cumulative volume up to that bar, scaled exactly
+    like the live path. Earnings dates are looked up at backfill time,
+    so that one check is best-effort for past days."""
+    rows = parse_ranked_rows(report_path.read_text())
+    if not rows:
+        return False  # no candidates that day -- no check file, by design
+
+    import zoneinfo
+
+    berlin = zoneinfo.ZoneInfo("Europe/Berlin")
+    snap_local = datetime(check_date.year, check_date.month, check_date.day,
+                          15, 45, tzinfo=berlin)
+    snap_utc = snap_local.astimezone(timezone.utc)
+
+    from .data_provider import YFinanceProvider
+    from .signals import evaluate_signal
+
+    provider = YFinanceProvider()
+    results: List[CheckResult] = []
+    for row in rows:
+        elapsed = symbol_session(row.symbol, snap_utc)
+        if elapsed is None:
+            results.append(CheckResult(row=row))  # market closed at 15:45
+            continue
+        try:
+            import yfinance as yf
+
+            intraday = yf.Ticker(row.symbol).history(
+                period="30d", interval="5m", prepost=False
+            )
+            if intraday.empty:
+                results.append(CheckResult(row=row))
+                continue
+            idx_local = intraday.index.tz_convert(berlin)
+            day_bars = intraday[(idx_local.date == check_date)
+                                & (idx_local <= snap_local)]
+            if day_bars.empty:
+                results.append(CheckResult(row=row))
+                continue
+            live_price = float(day_bars["Close"].iloc[-1])
+            partial_vol = float(day_bars["Volume"].sum())
+            hist = provider.get_price_history(row.symbol, period="1y")
+            hist = hist[hist.index.date < check_date]
+            frame = provisional_frame(hist, live_price, partial_vol, elapsed)
+            sig = evaluate_signal(row.symbol, frame)
+            note = earnings_note(row.symbol, check_date)
+            results.append(check_row(row, live_price, sig.qualifies, note))
+        except Exception as exc:
+            print(f"[entry_check backfill] {row.symbol}: {exc}",
+                  file=sys.stderr)
+            results.append(CheckResult(row=row))
+
+    text = build_check_report(results, snap_utc)
+    text = text.replace("# Pre-entry check --",
+                        "# Pre-entry check (BACKFILLED) --", 1)
+    text += (
+        "\nNOTE: BACKFILLED from 5-minute bars at 15:45 Berlin on "
+        f"{check_date.isoformat()} -- no workflow run landed in the live "
+        "window that day. Prices are historical bars, not live quotes; "
+        "the earnings-window check reflects data as of the backfill run.\n"
+    )
+    out = out_dir / f"{check_date.isoformat()}.md"
+    out.write_text(text)
+    print(f"Backfilled {out}", file=sys.stderr)
+    return True
+
+
+def run_backfill(days: int, out_dir: Path) -> int:
+    """Fill every missing check of the last `days` days that has a
+    morning report with ranked candidates. Today is included once 15:45
+    Berlin has passed. Returns the number of files written."""
+    import zoneinfo
+    from datetime import timedelta
+
+    berlin = zoneinfo.ZoneInfo("Europe/Berlin")
+    now_berlin = datetime.now(berlin)
+    written = 0
+    for back in range(days + 1):
+        d = (now_berlin - timedelta(days=back)).date()
+        if back == 0 and (now_berlin.hour, now_berlin.minute) < (15, 50):
+            continue  # today's snapshot time has not passed yet
+        report = Path("reports") / f"{d.isoformat()}.md"
+        if not report.exists():
+            continue  # weekend/holiday -- no morning report
+        if (out_dir / f"{d.isoformat()}.md").exists():
+            continue  # already checked live that day
+        if backfill_check(report, d, out_dir):
+            written += 1
+    return written
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
         description="Veto-only pre-entry check of the morning report's ranked names"
@@ -178,7 +275,17 @@ def main(argv=None) -> int:
     ap.add_argument("--report", default=None,
                     help="report to check (default: latest committed)")
     ap.add_argument("--out-dir", default="reports/entry_checks")
+    ap.add_argument("--backfill", type=int, default=0, metavar="DAYS",
+                    help="instead of a live check, reconstruct missing "
+                         "checks for the last DAYS days from 5m history")
     args = ap.parse_args(argv)
+
+    if args.backfill:
+        out_dir = Path(args.out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        n = run_backfill(args.backfill, out_dir)
+        print(f"Backfill complete: {n} check(s) written.")
+        return 0
 
     report = args.report
     if report is None:

@@ -36,36 +36,37 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Guard - only in the post-open window, once per day
+      - name: Guard - live check only in the post-open window, once per day
         id: guard
         run: |
           berlin_now=$(TZ=Europe/Berlin date +%H%M)
           today=$(TZ=Europe/Berlin date +%F)
-          if [ "$berlin_now" -lt 1540 ] || [ "$berlin_now" -gt 1759 ]; then
-            echo "Outside 15:40-17:59 Berlin ($berlin_now) -- skipping."
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          elif [ -f "reports/entry_checks/$today.md" ]; then
-            echo "Check for $today already exists -- skipping."
-            echo "run=false" >> "$GITHUB_OUTPUT"
+          if [ "$berlin_now" -ge 1540 ] && [ "$berlin_now" -le 1759 ] \
+             && [ ! -f "reports/entry_checks/$today.md" ]; then
+            echo "live=true" >> "$GITHUB_OUTPUT"
           else
-            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "live=false" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/setup-python@v5
-        if: steps.guard.outputs.run == 'true'
         with:
           python-version: "3.11"
 
       - name: Install dependencies
-        if: steps.guard.outputs.run == 'true'
         run: pip install -r requirements.txt
 
-      - name: Run the pre-entry check
-        if: steps.guard.outputs.run == 'true'
+      - name: Live pre-entry check (in window)
+        if: steps.guard.outputs.live == 'true'
         run: python -m halal_trader.entry_check
 
-      - name: Commit the check
-        if: steps.guard.outputs.run == 'true'
+      # Every firing, whatever hour GitHub delivers it at, repairs any
+      # hole of the past week from 5-minute history. This is what makes
+      # the database complete despite cron lag: a run at 3 AM still
+      # backfills yesterday's 15:45 Berlin snapshot.
+      - name: Backfill missing checks (last 7 days)
+        run: python -m halal_trader.entry_check --backfill 7
+
+      - name: Commit the checks
         run: |
           git config user.name "halal-trader-bot"
           git config user.email "actions@users.noreply.github.com"
